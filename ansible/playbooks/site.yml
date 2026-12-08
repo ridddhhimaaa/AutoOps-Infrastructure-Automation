@@ -1,0 +1,8 @@
+---
+- name: Configure AutoOps managed infrastructure
+  hosts: managed_nodes
+  become: true
+
+  roles:
+    - base
+    - webserver

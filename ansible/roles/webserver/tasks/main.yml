@@ -1,0 +1,20 @@
+---
+- name: Install Nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+    update_cache: true
+
+- name: Start Nginx
+  ansible.builtin.command:
+    cmd: nginx
+    creates: /run/nginx.pid
+
+- name: Deploy AutoOps landing page
+  ansible.builtin.template:
+    src: index.html.j2
+    dest: /var/www/html/index.html
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload Nginx

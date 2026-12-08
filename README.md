@@ -1,363 +1,278 @@
 # AutoOps: Automated Infrastructure Provisioning, Configuration Management & Continuous Monitoring
 
-> **Project status:** Under development. The repository currently contains the project synopsis only. The architecture and implementation steps described below distinguish the proposed design from work that is currently evidenced in the repository.
+> **Current Status:** Active development — **Local Docker + Ansible workflow** and **Terraform AWS IaC (formatted, initialized, validated, and planned: 7 additions, 0 changes, 0 deletions)** are complete. **AWS infrastructure has not yet been applied (`terraform apply` pending)**; Puppet, Nagios Core, Flask application code, and end-to-end integration remain pending.
 
-## Project Introduction
+---
 
-AutoOps is a proposed integrated DevOps engineering framework for automating infrastructure provisioning, server configuration, application deployment, configuration-state enforcement, and continuous monitoring.
+## 1. Project Overview
 
-The project brings together Terraform, Ansible, Puppet, Nagios Core, AWS EC2, Ubuntu Linux, Python, Flask, Bash, Nginx, Git, and GitHub in one coordinated workflow. A lightweight Flask application is intended to provide a practical deployment and monitoring target.
+**AutoOps** is an integrated DevOps infrastructure automation framework designed to coordinate cloud provisioning, configuration management, desired-state enforcement, web application deployment, and continuous service monitoring.
 
-The current project synopsis defines the intended methodology and expected outcomes. It does not provide implementation files yet; therefore, the implementation status of each module is marked explicitly throughout this document.
+The project brings together **Terraform**, **Ansible**, **Puppet**, **Nagios Core**, **Docker**, **Nginx**, **Python/Flask**, **Bash**, and **AWS** (VPC, EC2, EBS, Security Groups, IAM) into a structured, reproducible pipeline tested locally first and then extended to AWS.
 
-## Problem Statement
+---
 
-Manual infrastructure administration requires repeated work such as provisioning machines, installing software, configuring services, deploying applications, and checking system health. As the number of systems increases, these activities can cause:
+## 2. Problem Statement
 
-- Configuration inconsistencies between servers.
-- Human error and non-reproducible environments.
+Manual server administration—provisioning instances, installing packages, configuring web servers, deploying applications, and checking service health—leads to recurring operational issues:
+
+- Configuration drift and inconsistencies across environments.
+- Manual, error-prone, and non-reproducible server setups.
 - Slow or inconsistent application deployments.
-- Configuration drift after a server has been provisioned.
-- Delayed detection of infrastructure and application failures.
-- Disconnected workflows when provisioning, configuration, deployment, and monitoring tools are used independently.
+- Delayed detection of service, host, or resource failures.
+- Disconnected workflows when provisioning, configuration, and monitoring are handled ad hoc.
 
-AutoOps addresses this problem through a coordinated automation workflow that is intended to provision infrastructure, configure servers, enforce desired state, deploy a sample application, and continuously monitor services and resources.
+AutoOps addresses these problems by separating responsibilities across purpose-built automation layers while keeping configuration declarative, version-controlled, and testable locally before cloud deployment.
 
-## Why AutoOps?
+---
 
-AutoOps demonstrates how complementary DevOps tools can be used for their appropriate responsibilities instead of treating infrastructure automation as a single task:
+## 3. Project Objectives
 
-1. **Terraform** defines infrastructure as code and provisions the required resources.
-2. **Ansible** performs repeatable server preparation and application deployment.
-3. **Puppet** maintains the desired configuration state and helps detect or correct drift.
-4. **Nagios Core** monitors hosts, services, resources, and application health.
-5. **Flask and Nginx** provide a small, observable application deployment target.
+- Provision isolated AWS networking and compute resources declaratively using **Terraform** modules.
+- Enforce cloud security baselines (least-privilege IAM with MFA and temporary credentials, restricted `/32` SSH ingress, IMDSv2 enforcement, and encrypted `gp3` EBS storage).
+- Automate repeatable Ubuntu 24.04 server setup and Nginx deployment using **Ansible** roles, validated first against a local **Docker** managed node.
+- Enforce ongoing desired configuration state and detect drift using **Puppet** *(planned)*.
+- Monitor hosts, services, and application health using **Nagios Core** and custom Python/Bash plugins *(planned)*.
+- Deploy a lightweight **Flask** monitoring dashboard behind **Nginx** *(planned)*.
 
-This separation of responsibilities makes the proposed workflow easier to understand, test, reproduce, and extend.
+---
 
-## Project Objectives
+## 4. Architecture Overview
 
-- Automate infrastructure provisioning with Terraform.
-- Automate server configuration and software installation with Ansible.
-- Maintain consistent server configuration with Puppet.
-- Demonstrate configuration drift detection and correction.
-- Deploy a Flask web application using Ansible.
-- Use Nginx as the web server and proposed reverse proxy.
-- Monitor server availability and resource utilization.
-- Monitor SSH, Nginx, HTTP, and application health.
-- Develop custom Nagios monitoring plugins in Python and Bash.
-- Integrate Terraform, Ansible, Puppet, and Nagios into a coordinated workflow.
-- Reduce repetitive administration and improve deployment consistency.
+AutoOps separates infrastructure, configuration, enforcement, application delivery, and monitoring into distinct layers:
 
-## Key Features
+1. **Provisioning Layer (Terraform):** Defines an isolated AWS VPC (`10.42.0.0/16` by default), a public `/24` subnet, an Internet Gateway, a public route table, a least-privilege security group, and a `t3.micro` Ubuntu 24.04 EC2 instance.
+2. **Local Validation Layer (Docker + Compose):** Runs an Ubuntu 24.04 `managed-node` container with SSH and Nginx (`compose.yaml`) to test Ansible roles safely without cloud cost.
+3. **Configuration & Deployment Layer (Ansible):** Executes idempotent `base` and `webserver` roles over SSH to install utilities, prepare `/opt/autoops`, and configure Nginx.
+4. **Desired-State Layer (Puppet — Planned):** Enforces packages, files, and service states to detect and remediate configuration drift.
+5. **Observability & Application Layer (Nagios Core + Flask — Planned):** Hosts a Flask dashboard behind Nginx and monitors host/service health.
 
-| Capability | Intended responsibility | Status |
-|---|---|---|
-| Infrastructure as Code | Define and provision infrastructure with Terraform | Planned |
-| Server preparation | Install packages and prepare hosts with Ansible | Planned |
-| Desired-state enforcement | Maintain packages, services, files, directories, and permissions with Puppet | Planned |
-| Application deployment | Deploy a Flask application and configure Nginx with Ansible | Planned |
-| Continuous monitoring | Monitor hosts, services, resources, and application health with Nagios Core | Planned |
-| Custom checks | Add Python and Bash plugins for resource and application checks | Planned |
-| Local validation | Develop and test initially on local Ubuntu virtual machines | Planned |
-| Cloud deployment | Extend validation to AWS EC2 instances | Planned |
+---
 
-No implementation feature is marked as implemented because the inspected project root contains only the synopsis documents.
-
-## Technology Stack
-
-| Technology | Why it is used in AutoOps |
-|---|---|
-| **Terraform** | Infrastructure as Code for defining repeatable infrastructure resources, including the proposed virtual machines or AWS resources, networking, and security groups. |
-| **Ansible** | Agentless automation for initial server configuration, package installation, SSH preparation, Nginx setup, application environment preparation, and Flask deployment. |
-| **Puppet** | Desired-state configuration management for keeping packages, services, directories, permissions, and configuration files consistent over time. |
-| **Nagios Core** | Continuous host and service monitoring, alerting, and failure detection for infrastructure and application components. |
-| **AWS EC2** | Proposed cloud compute platform for hosting the infrastructure after local validation. |
-| **Ubuntu Linux** | Proposed server operating system for the development and deployment environment. |
-| **Python** | Flask application development and custom Nagios monitoring plugins. |
-| **Flask** | Lightweight sample web application used to demonstrate automated deployment and application health monitoring. |
-| **Bash** | Supporting automation scripts and monitoring checks. |
-| **Nginx** | Web server and proposed reverse proxy in front of the Flask application. |
-| **Git and GitHub** | Version control, collaboration, and project documentation. No remote repository or push operation is configured in the inspected folder. |
-
-## System Architecture
-
-The following is the **proposed** architecture based on the project synopsis. It is not a record of currently deployed infrastructure.
+## 5. Architecture Diagram
 
 ```mermaid
 flowchart LR
-    Dev[Developer] --> Git[Git repository]
-    Git --> TF[Terraform]
-    TF --> Infra[(Ubuntu VMs / AWS EC2)]
-    Infra --> Ansible[Ansible]
-    Ansible --> Web[Nginx + Flask application]
-    Infra --> Puppet[Puppet agent]
-    Puppet --> State[Desired configuration state]
-    Infra --> Nagios[Nagios Core]
-    Nagios --> Checks[Built-in checks and custom Python/Bash plugins]
-    Checks --> Alerts[Monitoring alerts]
+    Dev[Developer / Operator] --> Git[Git & GitHub]
+    Dev --> Local[Docker Compose Local Lab]
+    Local --> Node["Ubuntu 24.04 Managed Node (SSH:2222 / HTTP:8082)"]
+    Dev --> TF["Terraform IaC (Planned: 7 AWS Resources)"]
+    TF -. "Pending Apply" .-> AWS["AWS VPC + Subnet + IGW + SG + EC2 (Ubuntu 24.04)"]
+    Ansible[Ansible Playbooks & Roles] --> Node
+    Ansible -. "Next Phase" .-> AWS
+    AWS -. "Planned" .-> Puppet[Puppet Desired-State Enforcement]
+    AWS -. "Planned" .-> App[Nginx + Flask Dashboard]
+    AWS -. "Planned" .-> Nagios[Nagios Core + Python/Bash Checks]
 ```
 
-### Architecture Responsibilities
+---
 
-- **Terraform** is the infrastructure layer. It should define resources and their relationships without managing application configuration.
-- **Ansible** is the orchestration and deployment layer. It should prepare hosts and deploy the Flask application through reusable playbooks.
-- **Puppet** is the ongoing configuration-management layer. It should enforce the desired state of managed resources and expose configuration drift.
-- **Nagios Core** is the observability layer. It should check availability, services, resource thresholds, and application health, then report failures through its alerting mechanisms.
-- **Nginx and Flask** form the sample application path that allows deployment and HTTP health checks to be demonstrated.
+## 6. Technology Stack
 
-## Complete Project Workflow
+| Layer | Technology | Role in AutoOps | Current State |
+|---|---|---|---|
+| **Infrastructure as Code** | Terraform (`>= 1.5.0`, tested on `1.17.2`), AWS Provider `~> 5.0` (`5.100.0`) | Provision VPC, subnet, IGW, routing, security group, EC2 | Configured, validated, planned (not applied) |
+| **Cloud Platform** | AWS (VPC, EC2 `t3.micro`, EBS `gp3`, IAM) | Target cloud environment (`ap-south-1`) | IAM & auth configured; EC2 not yet deployed |
+| **Local Container Lab** | Docker & Docker Compose | Local Ubuntu 24.04 SSH + Nginx managed node | Implemented & running locally |
+| **Configuration Management** | Ansible (`ansible.cfg`, roles, playbooks) | Idempotent server setup & Nginx deployment | Implemented & verified on local Docker node |
+| **Web Server** | Nginx | Serves landing page (and future Flask reverse proxy) | Configured via Ansible on local Docker node |
+| **State Enforcement** | Puppet | Drift detection & configuration enforcement | Placeholder directory (`puppet/manifests/site.pp`) |
+| **Monitoring** | Nagios Core + Python/Bash plugins | Continuous host, service, and HTTP checks | Placeholder directories (`nagios/`) |
+| **Application** | Python & Flask | Lightweight target dashboard & health endpoint | Placeholder files (`app/app.py`, `app/requirements.txt`) |
+| **Version Control** | Git & GitHub | Source tracking, documentation, security hygiene | Active |
 
-The proposed end-to-end workflow is:
+---
 
-```mermaid
-flowchart TD
-    A[Define infrastructure in Terraform] --> B[Provision local Ubuntu VMs]
-    B --> C[Planned extension: provision AWS EC2]
-    B --> D[Configure hosts with Ansible]
-    C --> D
-    D --> E[Install packages and prepare SSH/Nginx/application environment]
-    E --> F[Apply Puppet manifests]
-    F --> G[Enforce desired configuration and identify drift]
-    E --> H[Deploy Flask application with Ansible]
-    H --> I[Nginx serves or proxies the application]
-    I --> J[Configure Nagios Core checks]
-    G --> J
-    J --> K[Monitor host, resources, SSH, Nginx, HTTP, and application health]
-    K --> L[Run custom Python/Bash plugins]
-    L --> M[Raise alerts for failures or threshold violations]
-```
+## 7. Repository Structure
 
-1. Terraform defines the target infrastructure.
-2. Terraform provisions the initial local environment; AWS EC2 is a planned later target according to the synopsis.
-3. Ansible connects to the hosts and performs initial configuration.
-4. Ansible installs required packages, prepares SSH access, configures Nginx, and prepares the application environment.
-5. Puppet applies manifests to enforce packages, services, directories, permissions, and configuration files.
-6. Ansible deploys the Flask application.
-7. Nginx serves the application or acts as its reverse proxy.
-8. Nagios Core monitors host availability, CPU, memory, disk, SSH, Nginx, HTTP, and application health.
-9. Custom Python and Bash plugins extend the standard checks.
-10. Failures, drift, and threshold violations are evaluated through testing and monitoring alerts.
-
-## Module Descriptions
-
-### Terraform Infrastructure Provisioning
-
-**Status: Planned**
-
-Terraform is intended to describe infrastructure declaratively. The proposed scope includes virtual machines or AWS EC2 instances, networking, and security groups. Terraform should make infrastructure reproducible and provide a clear starting point for the configuration workflow.
-
-The synopsis states that development will initially use local Ubuntu virtual machines to control cloud costs, followed by AWS EC2 deployment after successful local implementation. No Terraform files are currently present in the repository.
-
-### Ansible Configuration Automation
-
-**Status: Planned**
-
-Ansible is intended to perform host preparation through reusable playbooks. Planned responsibilities include:
-
-- Installing required system packages.
-- Preparing SSH access.
-- Configuring Nginx.
-- Preparing the Flask application environment.
-- Deploying the Flask application.
-
-No Ansible inventory, playbook, role, or variable files are currently present in the repository.
-
-### Puppet Configuration Management
-
-**Status: Planned**
-
-Puppet is intended to maintain the desired state of managed servers after initial preparation. Planned managed resources include packages, services, directories, permissions, and configuration files.
-
-Configuration-drift validation is expected to include deliberately modifying a managed configuration and observing Puppet's enforcement or correction behavior. No Puppet manifests, modules, or environment files are currently present in the repository.
-
-### Nagios Continuous Monitoring
-
-**Status: Planned**
-
-Nagios Core is intended to continuously monitor infrastructure and application health. Planned checks include:
-
-- Host availability.
-- CPU utilization.
-- Memory consumption.
-- Disk usage.
-- SSH connectivity.
-- Nginx service status.
-- HTTP availability.
-- Flask application health.
-
-Custom Python and Bash plugins are also planned. No Nagios configuration or plugin files are currently present in the repository.
-
-### Flask Application Deployment
-
-**Status: Planned**
-
-A lightweight Flask application is intended to be deployed with Ansible behind Nginx. The synopsis proposes endpoints for health checks, server information, and version identification. These endpoints are useful monitoring targets, but they are not implemented in the currently inspected repository.
-
-## Proposed Repository Structure
-
-The current root contains only the two synopsis files listed below. The structure that follows is a **proposed target structure**, not a claim that these directories already exist.
+Based on the verified files currently in the repository:
 
 ```text
-Devops_Project_7thsem/
-├── README.md                         # Project documentation
-├── Project_Synopsis.docx             # Existing project synopsis
-├── Project_Synopsis.pdf              # Existing project synopsis PDF
-├── terraform/                        # Planned Terraform configurations
-│   ├── main.tf
-│   ├── variables.tf
-│   ├── outputs.tf
-│   └── environments/
-├── ansible/                          # Planned inventories, playbooks, roles, and variables
+AutoOps/
+├── .gitignore                               # Excludes tfstate, tfplan, tfvars, keys, credentials, local installers
+├── README.md                                # Project documentation and verified progress
+├── ansible.cfg                              # Ansible roles_path configuration
+├── compose.yaml                             # Docker Compose setup (managed-node, monitoring)
+├── ansible/
 │   ├── inventory/
+│   │   └── hosts.ini                        # Local Docker managed-node inventory (127.0.0.1:2222)
 │   ├── playbooks/
-│   ├── roles/
-│   └── group_vars/
-├── puppet/                           # Planned manifests and modules
-│   ├── manifests/
-│   └── modules/
-├── nagios/                           # Planned Nagios host/service configuration
-│   ├── hosts/
-│   ├── services/
-│   └── plugins/
-├── app/                              # Planned Flask application
-├── scripts/                          # Planned Bash automation helpers
-└── tests/                            # Planned validation and failure-scenario tests
+│   │   └── site.yml                         # Main playbook applying base and webserver roles
+│   └── roles/
+│       ├── base/tasks/main.yml              # Package cache update, base utilities, /opt/autoops setup
+│       └── webserver/
+│           ├── handlers/main.yml            # Nginx reload handler
+│           ├── tasks/main.yml               # Nginx install, service start, landing page deployment
+│           └── templates/index.html.j2      # Jinja2 HTML template served by Nginx
+├── docker/
+│   └── managed-node/
+│       ├── Dockerfile                       # Ubuntu 24.04 + OpenSSH + Python 3 + sudo + Nginx
+│       └── entrypoint.sh                    # Mounts SSH public key, starts Nginx and sshd
+├── scripts/
+│   └── ansible-playbook.sh                  # Wrapper setting ANSIBLE_CONFIG for WSL mounts
+└── terraform/
+    ├── .terraform.lock.hcl                  # Provider dependency lockfile (hashicorp/aws 5.100.0)
+    ├── main.tf                              # Root Terraform config calling modules/ec2
+    ├── variables.tf                         # Input variables with CIDR/AMI/volume validations
+    ├── outputs.tf                           # Instance, VPC, subnet, and security group outputs
+    ├── environments/
+    │   └── dev.tfvars.example               # Template tfvars (real dev.tfvars is gitignored)
+    └── modules/ec2/
+        ├── main.tf                          # VPC, subnet, IGW, route table, SG, EC2 instance
+        ├── variables.tf                     # Module input variables
+        └── outputs.tf                       # Module outputs
 ```
 
-The proposed names are illustrative and should be adjusted when implementation files are added.
+*(Local scaffolding placeholders for upcoming phases—such as `app/`, `puppet/`, `nagios/`, `docs/`, `tests/`, `scripts/setup.sh`, `docker/monitoring/`, and `ansible/group_vars/`—are not yet implemented or tracked.)*
 
-## Development Environment and Prerequisites
+---
 
-### Intended Environment
+## 8. Implementation Progress
 
-Based on the synopsis, the initial development and testing environment is expected to use local Ubuntu virtual machines. AWS EC2 is a planned subsequent deployment target.
+### Completed & Verified
 
-### Prerequisites
+- **Terraform Infrastructure Code**
+  - Modularized root configuration (`terraform/main.tf`) and EC2/network module (`terraform/modules/ec2/`).
+  - Defines dedicated VPC (`10.42.0.0/16` default), public subnet (`10.42.1.0/24`), Internet Gateway, public route table and subnet association.
+  - Defines security group with SSH ingress restricted to a validated `/32` CIDR and least-privilege egress (`53` TCP/UDP to VPC DNS resolver, `80`/`443` TCP for package repos).
+  - Defines `t3.micro` Ubuntu 24.04 EC2 instance with encrypted 8 GiB `gp3` root EBS volume and IMDSv2 required (`http_tokens = "required"`).
+  - Verified `terraform fmt -check -recursive`, `terraform validate`, `terraform init`, and `terraform plan` (`7 to add, 0 to change, 0 to destroy`, saved outside the repository).
+- **AWS Security & Authentication Setup**
+  - Dedicated IAM user with MFA enabled and temporary AWS CLI session authentication (no long-lived IAM access keys).
+  - Least-privilege planning and deployment IAM policies configured; AWS caller identity verified.
+  - Monthly AWS budget alert configured for cost monitoring.
+- **Local Docker & Ansible Workflow**
+  - Ubuntu 24.04 `autoops-managed-node` container built and running via Docker Compose (`2222->22`, `8082->80`).
+  - Ansible SSH connectivity (`ansible -m ping` -> `pong`), `site.yml` playbook execution, and `--check` idempotency verified against `managed-node`.
+  - Nginx confirmed serving HTTP `200 OK` on local port `8082`.
 
-The following tools are expected to be required when implementation begins:
+### Partially Completed (Placeholders Present)
 
-- Ubuntu Linux or an Ubuntu virtual machine.
-- Terraform.
-- Ansible.
-- Puppet.
-- Nagios Core.
-- Python and Flask.
-- Bash.
-- Nginx.
-- Git.
-- Optional AWS account and credentials for the planned EC2 phase.
+- `app/app.py`, `app/requirements.txt`, `puppet/manifests/site.pp`, and `scripts/setup.sh` exist as empty (`0`-byte) placeholder files.
+- `ansible/group_vars/`, `app/static/`, `app/templates/`, `docker/monitoring/`, `docs/`, `nagios/config/`, `nagios/plugins/`, `puppet/modules/`, and `tests/` exist as empty directories.
 
-Exact versions, package commands, network requirements, VM provider, AWS region, instance sizes, and security-group rules are not specified in the current repository. They should be documented after the implementation environment is selected and verified.
+### Pending
 
-## Installation and Setup
+- AWS EC2 deployment (`terraform apply` has **not** been executed).
+- Post-deploy verification of AWS resources, instance status checks, and SSH connectivity to EC2.
+- Extending Ansible inventory to manage the deployed EC2 instance.
+- Implementing Puppet manifests/modules and drift-correction tests.
+- Implementing Nagios Core monitoring and custom Python/Bash plugins.
+- Implementing the Flask monitoring dashboard and Nginx reverse proxy.
+- End-to-end integration testing and final release.
 
-### Current Verified State
+---
 
-The only verified repository contents are:
+## 9. Terraform Setup and Validation Instructions
 
-1. `Project_Synopsis.docx`
-2. `Project_Synopsis.pdf`
-3. This `README.md`
+Run these commands from the `terraform/` directory (in WSL/Linux with Terraform and an authenticated AWS CLI profile):
 
-There are currently no verified application, Terraform, Ansible, Puppet, Nagios, or script entry points to install or run.
+1. **Create a local variable file (ignored by Git):**
+   ```bash
+   cp environments/dev.tfvars.example environments/dev.tfvars
+   # Edit environments/dev.tfvars with your target region, Ubuntu AMI ID,
+   # existing EC2 key pair name, and your current public IPv4 in /32 form.
+   ```
+2. **Initialize providers and check formatting/syntax:**
+   ```bash
+   terraform init
+   terraform fmt -check -recursive
+   terraform validate
+   ```
+3. **Generate an execution plan securely outside the repository:**
+   ```bash
+   mkdir -p ~/autoops-secure && chmod 700 ~/autoops-secure
+   AWS_PROFILE=<your-terraform-profile> terraform plan \
+     -var-file=environments/dev.tfvars \
+     -out=~/autoops-secure/autoops.tfplan
+   ```
+4. **Review the saved plan before any apply:**
+   ```bash
+   terraform show ~/autoops-secure/autoops.tfplan
+   ```
 
-### Planned Setup
+> **Note:** `terraform apply` has intentionally not been executed yet; deployment requires explicit review of the plan and cost impact.
 
-The following sequence is planned and should be completed only after the corresponding files and environment are implemented:
+---
 
-1. Create or prepare Ubuntu virtual machines.
-2. Install and verify Terraform, Ansible, Puppet, Nagios Core, Python, Flask, Nginx, Bash, and Git.
-3. Add Terraform configuration and provision the local infrastructure.
-4. Add Ansible inventory and playbooks, then configure the provisioned hosts.
-5. Add Puppet manifests and modules, then apply the desired state.
-6. Add the Flask application and deploy it using Ansible.
-7. Configure Nginx as the application web server or reverse proxy.
-8. Configure Nagios Core and install custom monitoring plugins.
-9. Execute the testing and failure scenarios described below.
-10. Extend the validated setup to AWS EC2 if required.
+## 10. AWS Authentication and Security Approach
 
-These are planned steps, not verified installation instructions for the current repository.
+- **No long-lived access keys:** Authentication uses a dedicated IAM user protected by MFA and temporary AWS CLI credentials.
+- **Least-privilege IAM separation:** Planning (read-only) and deployment permissions are separated rather than attaching `AdministratorAccess`.
+- **No secrets in Git:** `.gitignore` excludes `*.tfstate*`, `*.tfplan`, `*.tfvars` (except `*.tfvars.example`), `*.pem`, `*.key`, `.env*`, `.aws/`, `credentials*`, and local policy artifacts.
+- **Provider lockfile tracked:** `terraform/.terraform.lock.hcl` is committed to ensure reproducible provider checksums.
 
-## Testing Strategy and Failure Scenarios
+---
 
-Testing should validate each layer independently and then validate the integrated workflow.
+## 11. Ansible and Docker Local Testing Workflow
 
-| Test area | Scenario | Expected result |
-|---|---|---|
-| Terraform | Apply the infrastructure definition in a clean environment | Declared resources are created reproducibly; exact resources depend on the future implementation |
-| Ansible | Run configuration playbooks on a newly prepared host | Required packages, services, directories, and application prerequisites are configured |
-| Idempotency | Run the same Ansible playbook more than once | A subsequent run makes no unnecessary changes |
-| Puppet | Modify a Puppet-managed configuration file or service state | Puppet detects and, where defined, corrects the drift |
-| Application | Stop the Flask application or make its health endpoint unavailable | Application or HTTP monitoring reports a failure |
-| Nginx | Stop or misconfigure Nginx | Nginx and HTTP checks report the failure |
-| SSH | Make SSH unavailable or inaccessible | SSH monitoring reports the host/service problem |
-| Resources | Exceed CPU, memory, or disk thresholds | The relevant custom or built-in Nagios check reports a threshold violation |
-| Recovery | Restore the failed service or configuration | Monitoring returns to an operational state after the next valid check |
+The local environment simulates an Ubuntu 24.04 target server using Docker Compose before deploying to AWS:
 
-The exact commands, thresholds, fixtures, and expected exit codes should be added alongside the implementation. They cannot be verified from the current repository.
+1. **Start the local managed node** (requires the public key path configured in `compose.yaml`):
+   ```bash
+   docker compose up -d managed-node
+   ```
+2. **Verify Ansible SSH connectivity:**
+   ```bash
+   ANSIBLE_CONFIG=./ansible.cfg ansible managed_nodes -i ansible/inventory/hosts.ini -m ping
+   ```
+3. **Run the playbook (or dry-run with `--check`):**
+   ```bash
+   ./scripts/ansible-playbook.sh -i ansible/inventory/hosts.ini ansible/playbooks/site.yml --check
+   ./scripts/ansible-playbook.sh -i ansible/inventory/hosts.ini ansible/playbooks/site.yml
+   ```
+   *(The wrapper script sets `ANSIBLE_CONFIG` explicitly so Ansible does not ignore `ansible.cfg` on world-writable WSL `/mnt/c` mounts.)*
+4. **Verify Nginx locally:**
+   ```bash
+   curl -I http://127.0.0.1:8082
+   ```
 
-## Expected Outcomes
+---
 
-The proposed project is expected to demonstrate:
+## 12. Infrastructure Design and Security Considerations
 
-- Automated infrastructure provisioning through Terraform.
-- Consistent server configuration through Ansible and Puppet.
-- Deployment of a Flask-based web application.
-- Continuous infrastructure and application monitoring through Nagios Core.
-- Early detection of service failures and resource-related problems.
-- Automated correction of selected configuration inconsistencies.
-- A reproducible infrastructure-management workflow.
-- Practical understanding of Infrastructure as Code, configuration management, deployment automation, and monitoring.
+- **Isolated VPC:** Provisions a dedicated `10.42.0.0/16` VPC and `10.42.1.0/24` public subnet without modifying the AWS account's default VPC.
+- **Strict SSH ingress:** Inbound TCP/22 is restricted to a single validated `/32` IPv4 CIDR (`ssh_allowed_cidr`); `0.0.0.0/0` SSH access is disallowed by design and convention.
+- **Restricted egress:** Outbound rules permit only DNS (`53` TCP/UDP) to the VPC resolver (`10.42.0.2/32`) and HTTP/HTTPS (`80`/`443` TCP) for OS package repositories.
+- **Instance hardening:** Enforces IMDSv2 (`http_tokens = "required"`) to protect instance metadata, enables encryption on the `8` GiB `gp3` root EBS volume, and disables detailed CloudWatch monitoring (`monitoring = false`) to avoid unnecessary costs.
+- **Variable validation:** `terraform/variables.tf` validates AMI ID format, `/32` SSH CIDR format, VPC prefix range (`/16`–`/20`), and minimum whole-number root volume size (`>= 8` GiB).
 
-These are expected outcomes from the synopsis, not measured results.
+---
 
-## Course Syllabus Mapping
+## 13. Cost Considerations
 
-| Course outcome | AutoOps mapping |
-|---|---|
-| **CO1: Puppet fundamentals** | Introduces Puppet's role as a desired-state configuration-management tool and explains how manifests and modules fit into the workflow. |
-| **CO2: Puppet configuration management** | Applies Puppet to packages, services, directories, permissions, and configuration files, including planned drift correction. |
-| **CO3: Nagios monitoring** | Uses Nagios Core for host, service, resource, SSH, Nginx, HTTP, and application-health monitoring. |
-| **CO4: Terraform infrastructure automation** | Defines infrastructure as code and provisions the proposed local or AWS-based infrastructure. |
-| **CO5: Ansible fundamentals** | Uses Ansible's agentless model, inventories, variables, and reusable automation concepts for server preparation. |
-| **CO6: Ansible playbooks** | Implements planned playbooks for package installation, Nginx setup, application preparation, and Flask deployment. |
+No AWS EC2/EBS charges from this project have been incurred yet because `terraform apply` has not been run. Once deployed in `ap-south-1` (Mumbai), cost drivers include:
 
-## Future Enhancements
+- **EC2 `t3.micro` runtime:** On-demand hourly compute (eligible for AWS Free Tier if the account qualifies).
+- **Public IPv4 address:** Billed hourly while an instance is running with a public IPv4 (unless covered by Free Tier allowance). Stopping the instance releases the auto-assigned public IPv4 and stops compute + IPv4 charges.
+- **EBS `gp3` storage (`8` GiB):** Billed per GB-month continuously while the volume exists, even when the instance is stopped.
+- **Data transfer & taxes:** Outbound internet transfer and applicable regional taxes (e.g., GST) apply to non-free-tier usage.
+- **Cost controls:** Detailed monitoring is disabled, no NAT Gateway, Elastic IP, or Load Balancer is provisioned, and an account monthly budget alert is configured.
 
-The synopsis identifies or implies the following future enhancements:
+---
 
-- GitHub Actions or another CI/CD integration.
-- Docker-based application containerization.
-- Centralized logging with the ELK Stack.
-- Performance visualization with Prometheus and Grafana.
-- Expansion from local Ubuntu virtual machines to AWS EC2.
-- Additional monitoring checks and richer application health endpoints.
-- More automated validation of infrastructure, configuration drift, deployment, and recovery.
+## 14. Current Limitations
 
-## Project Status
+- **AWS resources are planned, not deployed:** Terraform state does not exist yet, and EC2 SSH/Ansible verification has not been executed.
+- **Dynamic ISP IP dependency:** Because SSH ingress is locked to a single `/32` CIDR, a changing client public IP requires updating `ssh_allowed_cidr` and re-applying.
+- **Local inventory coupling:** `ansible/inventory/hosts.ini` and `ansible/roles/` currently target the local Docker `ansible` user (`127.0.0.1:2222`); an EC2-specific inventory targeting user `ubuntu` is needed for AWS integration.
+- **Unimplemented downstream modules:** Puppet, Nagios Core, Flask app, and automated test suites are currently placeholders.
+- **Local Docker monitoring container:** `compose.yaml` defines an `nginx:alpine` `monitoring` service placeholder, while only `managed-node` is currently active in local testing.
 
-**Overall status: In Progress / proposed implementation phase**
+---
 
-| Area | Evidence in inspected repository | Status |
-|---|---|---|
-| Project definition and objectives | `Project_Synopsis.docx` and `Project_Synopsis.pdf` | Documented |
-| README documentation | This file | Implemented |
-| Terraform provisioning | No Terraform files found | Planned |
-| Ansible automation | No Ansible files found | Planned |
-| Puppet management | No Puppet files found | Planned |
-| Nagios monitoring | No Nagios files found | Planned |
-| Flask application | No application files found | Planned |
-| AWS deployment | No infrastructure or deployment files found | Planned |
-| Tests and failure validation | No test files found | Planned |
+## 15. Planned Next Phases
 
-This project should not be considered production-ready. Production use would require, at minimum, implemented and reviewed code, secure secret handling, tested rollback and recovery procedures, hardened access controls, CI validation, monitoring operational procedures, and environment-specific documentation.
+1. **AWS Deployment & Verification:** Apply the reviewed Terraform plan in `ap-south-1`, verify all 7 resources, confirm IMDSv2 and encrypted EBS, and test SSH access as `ubuntu`.
+2. **EC2 Ansible Integration:** Add a separate EC2 inventory without breaking the local Docker workflow and verify `ansible -m ping` against EC2.
+3. **Puppet Desired-State Management:** Implement manifests and modules in `puppet/` to enforce packages, files, and services and demonstrate drift correction.
+4. **Flask Application & Nginx Proxy:** Build the monitoring target application in `app/` and serve it behind Nginx.
+5. **Nagios Core Monitoring & Testing:** Configure host/service checks, custom Python/Bash plugins in `nagios/`, and automated validation tests in `tests/`.
 
-## Author and Acknowledgements
+---
 
-**Author:** Riddhima Rai  
-**Programme / Section:** B.Tech Computer Science Engineering / K2O2316  
-**Course:** INT333 – DevOps Advanced Configuration Management
+## 16. Author
 
-The project synopsis credits **Dr. Harpreet Kaur** as the submission recipient. The project is based on the practical integration of Terraform, Ansible, Puppet, Nagios Core, AWS EC2, Ubuntu Linux, Python, Flask, Bash, Nginx, Git, and GitHub.
-
+- **Author:** Riddhima Rai (`ridddhhimaaa`)
+- **Course:** INT333 – DevOps Advanced Configuration Management (B.Tech CSE)
+- **Repository:** [AutoOps-Infrastructure-Automation](https://github.com/ridddhhimaaa/AutoOps-Infrastructure-Automation)

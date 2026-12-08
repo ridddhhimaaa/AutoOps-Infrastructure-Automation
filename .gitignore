@@ -1,0 +1,68 @@
+# Terraform state, local providers, plans, and variable files
+**/.terraform/*
+*.tfstate
+*.tfstate.*
+*.tfplan
+*.tfvars
+*.tfvars.json
+!*.tfvars.example
+!*.tfvars.json.example
+crash.log
+crash.*.log
+
+# Local AWS CLI installer bundle (keep the files locally, but out of Git)
+/aws/
+/awscliv2.zip
+
+# Local credentials and secrets
+.env
+.env.*
+!.env.example
+!.env.*.example
+.aws/
+**/.aws/
+credentials
+credentials.*
+**/credentials
+**/credentials.*
+vault-password*
+*.vault-pass
+
+# Private keys and certificates
+*.pem
+*.key
+*.ppk
+*.p12
+*.pfx
+id_rsa
+id_dsa
+id_ecdsa
+id_ed25519
+
+# Python caches and generated environments
+__pycache__/
+*.py[cod]
+*$py.class
+.Python
+.venv/
+venv/
+ENV/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.egg-info/
+build/
+dist/
+
+# Generated logs and Ansible retry files
+*.log
+*.retry
+
+# Common operating-system/editor artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+# Local IAM policy analysis artifact
+terraform/autoops-generated-policy.json

@@ -1,0 +1,29 @@
+
+services:
+  managed-node:
+    build:
+      context: ./docker/managed-node
+    container_name: autoops-managed-node
+    ports:
+      - "2222:22"
+      - "8082:80"
+    volumes:
+      - /home/riddhima1704/.ssh/autoops_ansible.pub:/run/secrets/ansible_authorized_key:ro
+    entrypoint: ["/bin/bash", "/entrypoint.sh"]
+    restart: unless-stopped
+    networks:
+      - autoops-network
+
+  monitoring:
+    image: nginx:alpine
+    container_name: autoops-monitoring
+    ports:
+      - "8081:80"
+    restart: unless-stopped
+    networks:
+      - autoops-network
+
+networks:
+  autoops-network:
+    driver: bridge
+

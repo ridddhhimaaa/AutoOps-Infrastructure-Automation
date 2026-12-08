@@ -1,0 +1,35 @@
+
+---
+- name: Update Ubuntu package cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install essential system utilities
+  ansible.builtin.apt:
+    name:
+      - curl
+      - wget
+      - vim
+      - htop
+      - unzip
+    state: present
+
+- name: Create AutoOps configuration directory
+  ansible.builtin.file:
+    path: /opt/autoops
+    state: directory
+    owner: ansible
+    group: ansible
+    mode: "0755"
+
+- name: Create system information file
+  ansible.builtin.copy:
+    dest: /opt/autoops/system-info.txt
+    content: |
+      AutoOps Infrastructure Automation
+      Managed by Ansible
+      Operating System: Ubuntu 24.04
+    owner: ansible
+    group: ansible
+    mode: "0644"

@@ -1,0 +1,7 @@
+# Copy to dev.tfvars and replace the example values for your AWS account.
+# Use an AMI that exists in aws_region and an EC2 key pair already present there.
+aws_region       = "us-east-1"
+ami_id           = "ami-0123456789abcdef0"
+key_name         = "replace-with-existing-key-pair"
+ssh_allowed_cidr = "203.0.113.10/32"
+vpc_cidr         = "10.42.0.0/16"
