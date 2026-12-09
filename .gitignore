@@ -66,3 +66,10 @@ Thumbs.db
 desktop.ini
 # Local IAM policy analysis artifact
 terraform/autoops-generated-policy.json
+
+# Environment-specific Ansible EC2 inventory containing live IP and local key path
+ansible/inventory/aws_ec2.ini
+
+# Course synopsis documents (keep locally, out of Git)
+Project_Synopsis.docx
+Project_Synopsis.pdf

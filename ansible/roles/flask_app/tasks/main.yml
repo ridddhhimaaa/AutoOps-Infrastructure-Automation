@@ -1,0 +1,134 @@
+---
+- name: Install Python virtual environment and HTTP client prerequisites
+  ansible.builtin.apt:
+    name:
+      - python3-venv
+      - python3-pip
+      - curl
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Ensure AutoOps service group exists
+  ansible.builtin.group:
+    name: "{{ flask_app_group }}"
+    system: true
+    state: present
+
+- name: Ensure dedicated non-root AutoOps service user exists
+  ansible.builtin.user:
+    name: "{{ flask_app_user }}"
+    group: "{{ flask_app_group }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ flask_app_base_dir }}"
+    create_home: false
+    state: present
+
+- name: Ensure AutoOps application directories exist
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: "{{ flask_app_user }}"
+    group: "{{ flask_app_group }}"
+    mode: "0755"
+  loop:
+    - "{{ flask_app_dir }}"
+    - "{{ flask_app_dir }}/templates"
+    - "{{ flask_app_dir }}/static"
+
+- name: Deploy Flask application files
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../../../app/{{ item }}"
+    dest: "{{ flask_app_dir }}/{{ item }}"
+    owner: "{{ flask_app_user }}"
+    group: "{{ flask_app_group }}"
+    mode: "0644"
+  loop:
+    - app.py
+    - requirements.txt
+    - templates/index.html
+    - static/style.css
+  notify:
+    - Restart autoops-flask via systemd
+    - Restart autoops-flask in non-systemd container
+
+- name: Install Flask and Gunicorn into isolated virtual environment
+  ansible.builtin.pip:
+    requirements: "{{ flask_app_dir }}/requirements.txt"
+    virtualenv: "{{ flask_app_venv }}"
+    virtualenv_command: python3 -m venv
+  notify:
+    - Restart autoops-flask via systemd
+    - Restart autoops-flask in non-systemd container
+
+- name: Ensure virtual environment is owned by AutoOps service user
+  ansible.builtin.file:
+    path: "{{ flask_app_venv }}"
+    state: directory
+    owner: "{{ flask_app_user }}"
+    group: "{{ flask_app_group }}"
+    recurse: true
+
+- name: Deploy systemd unit for autoops-flask
+  ansible.builtin.template:
+    src: autoops-flask.service.j2
+    dest: "/etc/systemd/system/{{ flask_app_service_name }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart autoops-flask via systemd
+
+- name: Ensure autoops-flask systemd service is enabled and running
+  ansible.builtin.systemd:
+    name: "{{ flask_app_service_name }}"
+    daemon_reload: true
+    enabled: true
+    state: started
+  when: flask_app_use_systemd | bool
+
+- name: Ensure runtime directory exists for non-systemd Gunicorn test
+  ansible.builtin.file:
+    path: /run/autoops-flask
+    state: directory
+    owner: "{{ flask_app_user }}"
+    group: "{{ flask_app_group }}"
+    mode: "0755"
+  when: not (flask_app_use_systemd | bool)
+
+- name: Check if Gunicorn is running in non-systemd container
+  ansible.builtin.command:
+    cmd: pgrep -u {{ flask_app_user }} -f "gunicorn.*{{ flask_app_bind }}"
+  register: gunicorn_proc
+  changed_when: false
+  failed_when: false
+  when: not (flask_app_use_systemd | bool)
+
+- name: Start Gunicorn in non-systemd container when stopped
+  ansible.builtin.shell: |
+    su -s /bin/bash {{ flask_app_user }} -c '
+      cd {{ flask_app_dir }} && \
+      APP_NAME="{{ flask_app_name }}" \
+      APP_VERSION="{{ flask_app_version }}" \
+      APP_ENV="{{ flask_app_env }}" \
+      APP_STATUS="{{ flask_app_status }}" \
+      {{ flask_app_venv }}/bin/gunicorn --workers {{ flask_app_workers }} --timeout {{ flask_app_timeout }} --bind {{ flask_app_bind }} --pid /run/autoops-flask/gunicorn.pid --daemon app:app
+    '
+  when:
+    - not (flask_app_use_systemd | bool)
+    - gunicorn_proc.rc != 0
+
+- name: Flush handlers before verifying Flask health
+  ansible.builtin.meta: flush_handlers
+
+- name: Verify Gunicorn /health endpoint responds locally
+  ansible.builtin.uri:
+    url: "http://{{ flask_app_bind }}/health"
+    method: GET
+    status_code: 200
+    return_content: true
+  register: flask_health_check
+  retries: 5
+  delay: 1
+  until: flask_health_check.status == 200
+  changed_when: false

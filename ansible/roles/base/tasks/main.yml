@@ -19,8 +19,8 @@
   ansible.builtin.file:
     path: /opt/autoops
     state: directory
-    owner: ansible
-    group: ansible
+    owner: "{{ autoops_owner | default('ansible') }}"
+    group: "{{ autoops_group | default('ansible') }}"
     mode: "0755"
 
 - name: Create system information file
@@ -30,6 +30,6 @@
       AutoOps Infrastructure Automation
       Managed by Ansible
       Operating System: Ubuntu 24.04
-    owner: ansible
-    group: ansible
+    owner: "{{ autoops_owner | default('ansible') }}"
+    group: "{{ autoops_group | default('ansible') }}"
     mode: "0644"

@@ -1,0 +1,15 @@
+---
+flask_app_user: autoops
+flask_app_group: autoops
+flask_app_base_dir: /opt/autoops
+flask_app_dir: /opt/autoops/app
+flask_app_venv: /opt/autoops/venv
+flask_app_service_name: autoops-flask
+flask_app_bind: "127.0.0.1:8000"
+flask_app_workers: 2
+flask_app_timeout: 30
+flask_app_name: "AutoOps"
+flask_app_version: "1.0.0"
+flask_app_env: "production"
+flask_app_status: "healthy"
+flask_app_use_systemd: "{{ ansible_service_mgr == 'systemd' }}"

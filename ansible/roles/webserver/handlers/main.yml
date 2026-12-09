@@ -1,4 +1,4 @@
 ---
 - name: Reload Nginx
   ansible.builtin.command:
-    cmd: nginx -s reload
+    cmd: sh -c "nginx -t && nginx -s reload"

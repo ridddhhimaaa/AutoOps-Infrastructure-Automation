@@ -1,0 +1,20 @@
+[Unit]
+Description=AutoOps Flask Application (Gunicorn)
+After=network.target
+
+[Service]
+Type=simple
+User={{ flask_app_user }}
+Group={{ flask_app_group }}
+WorkingDirectory={{ flask_app_dir }}
+Environment="PATH={{ flask_app_venv }}/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+Environment="APP_NAME={{ flask_app_name }}"
+Environment="APP_VERSION={{ flask_app_version }}"
+Environment="APP_ENV={{ flask_app_env }}"
+Environment="APP_STATUS={{ flask_app_status }}"
+ExecStart={{ flask_app_venv }}/bin/gunicorn --workers {{ flask_app_workers }} --timeout {{ flask_app_timeout }} --bind {{ flask_app_bind }} app:app
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

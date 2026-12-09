@@ -1,0 +1,24 @@
+---
+- name: Restart autoops-flask via systemd
+  ansible.builtin.systemd:
+    name: "{{ flask_app_service_name }}"
+    daemon_reload: true
+    state: restarted
+  when: flask_app_use_systemd | bool
+
+- name: Restart autoops-flask in non-systemd container
+  ansible.builtin.shell: |
+    if [ -f /run/autoops-flask/gunicorn.pid ]; then
+      kill "$(cat /run/autoops-flask/gunicorn.pid)" 2>/dev/null || true
+      rm -f /run/autoops-flask/gunicorn.pid
+      sleep 1
+    fi
+    su -s /bin/bash {{ flask_app_user }} -c '
+      cd {{ flask_app_dir }} && \
+      APP_NAME="{{ flask_app_name }}" \
+      APP_VERSION="{{ flask_app_version }}" \
+      APP_ENV="{{ flask_app_env }}" \
+      APP_STATUS="{{ flask_app_status }}" \
+      {{ flask_app_venv }}/bin/gunicorn --workers {{ flask_app_workers }} --timeout {{ flask_app_timeout }} --bind {{ flask_app_bind }} --pid /run/autoops-flask/gunicorn.pid --daemon app:app
+    '
+  when: not (flask_app_use_systemd | bool)

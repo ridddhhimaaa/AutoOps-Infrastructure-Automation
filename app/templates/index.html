@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{{ app_name }} — Infrastructure Status</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <p class="eyebrow">Infrastructure Automation Platform</p>
+        <h1>{{ app_name }} Status Dashboard</h1>
+      </div>
+      <span class="badge {% if status == 'healthy' %}badge-ok{% else %}badge-warn{% endif %}">
+        {{ status | upper }}
+      </span>
+    </header>
+
+    {% if error_message %}
+    <section class="alert" role="alert">
+      <strong>Notice:</strong> {{ error_message }}
+    </section>
+    {% endif %}
+
+    <section class="grid" aria-label="Service metrics">
+      <article class="card">
+        <h2>Application</h2>
+        <p class="value">{{ app_name }}</p>
+        <p class="meta">Version {{ app_version }}</p>
+      </article>
+
+      <article class="card">
+        <h2>Environment</h2>
+        <p class="value">{{ environment }}</p>
+        <p class="meta">Served via Gunicorn + Nginx</p>
+      </article>
+
+      <article class="card">
+        <h2>Server Hostname</h2>
+        <p class="value mono">{{ hostname }}</p>
+        <p class="meta">Checked {{ timestamp }}</p>
+      </article>
+
+      <article class="card">
+        <h2>Runtime</h2>
+        <p class="value">Python {{ python_version }}</p>
+        <p class="meta">Flask Health Service</p>
+      </article>
+    </section>
+
+    <section class="endpoints">
+      <h2>Available Endpoints</h2>
+      <ul>
+        <li><code>GET /</code> — Responsive status dashboard</li>
+        <li><code>GET /health</code> — <a href="/health">Health check JSON</a></li>
+        <li><code>GET /api/status</code> — <a href="/api/status">Detailed status JSON</a></li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

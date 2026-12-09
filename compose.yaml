@@ -14,15 +14,6 @@ services:
     networks:
       - autoops-network
 
-  monitoring:
-    image: nginx:alpine
-    container_name: autoops-monitoring
-    ports:
-      - "8081:80"
-    restart: unless-stopped
-    networks:
-      - autoops-network
-
 networks:
   autoops-network:
     driver: bridge

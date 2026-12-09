@@ -4,17 +4,75 @@
     name: nginx
     state: present
     update_cache: true
+    cache_valid_time: 3600
 
-- name: Start Nginx
+- name: Ensure Nginx is enabled and started via systemd
+  ansible.builtin.systemd:
+    name: nginx
+    enabled: true
+    state: started
+  when: ansible_service_mgr == "systemd"
+
+- name: Start Nginx in non-systemd container
   ansible.builtin.command:
     cmd: nginx
     creates: /run/nginx.pid
+  when: ansible_service_mgr != "systemd"
 
-- name: Deploy AutoOps landing page
+- name: Deploy AutoOps static landing page (Docker / non-proxy mode)
   ansible.builtin.template:
     src: index.html.j2
     dest: /var/www/html/index.html
     owner: root
     group: root
     mode: "0644"
+  when: not (webserver_enable_proxy | bool)
   notify: Reload Nginx
+
+- name: Deploy AutoOps Nginx reverse proxy configuration
+  ansible.builtin.template:
+    src: nginx-autoops.conf.j2
+    dest: /etc/nginx/sites-available/autoops.conf
+    owner: root
+    group: root
+    mode: "0644"
+  when: webserver_enable_proxy | bool
+  notify: Reload Nginx
+
+- name: Enable AutoOps Nginx site
+  ansible.builtin.file:
+    src: /etc/nginx/sites-available/autoops.conf
+    dest: /etc/nginx/sites-enabled/autoops.conf
+    state: link
+  when: webserver_enable_proxy | bool
+  notify: Reload Nginx
+
+- name: Disable default Nginx site when reverse proxy is enabled
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  when: webserver_enable_proxy | bool
+  notify: Reload Nginx
+
+- name: Validate Nginx configuration before reloading
+  ansible.builtin.command:
+    cmd: nginx -t
+  changed_when: false
+  when: webserver_enable_proxy | bool
+
+- name: Flush Nginx handlers when reverse proxy is enabled
+  ansible.builtin.meta: flush_handlers
+  when: webserver_enable_proxy | bool
+
+- name: Verify Nginx reverse proxy serves Flask /health on port 80
+  ansible.builtin.uri:
+    url: http://127.0.0.1/health
+    method: GET
+    status_code: 200
+    return_content: true
+  register: nginx_health_check
+  retries: 5
+  delay: 1
+  until: nginx_health_check.status == 200
+  changed_when: false
+  when: webserver_enable_proxy | bool

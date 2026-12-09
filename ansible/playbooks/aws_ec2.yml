@@ -1,0 +1,15 @@
+---
+- name: Configure AutoOps AWS EC2 instance
+  hosts: aws_ec2
+  become: true
+
+  vars:
+    autoops_owner: ubuntu
+    autoops_group: ubuntu
+    autoops_environment_label: "AWS EC2 Ubuntu 24.04"
+    webserver_enable_proxy: true
+
+  roles:
+    - base
+    - flask_app
+    - webserver

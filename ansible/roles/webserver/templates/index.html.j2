@@ -9,7 +9,7 @@
     <h1>AutoOps Infrastructure Automation</h1>
     <p>Nginx is running successfully.</p>
     <p>Managed by Ansible.</p>
-    <p>Environment: Docker Ubuntu 24.04</p>
+    <p>Environment: {{ autoops_environment_label | default('Docker Ubuntu 24.04') }}</p>
     <p>Status: Operational</p>
 </body>
 </html>
