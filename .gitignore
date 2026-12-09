@@ -73,3 +73,7 @@ ansible/inventory/aws_ec2.ini
 # Course synopsis documents (keep locally, out of Git)
 Project_Synopsis.docx
 Project_Synopsis.pdf
+
+
+# Frontend dependencies
+node_modules/

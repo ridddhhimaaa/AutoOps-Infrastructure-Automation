@@ -19,13 +19,14 @@
     creates: /run/nginx.pid
   when: ansible_service_mgr != "systemd"
 
-- name: Deploy AutoOps static landing page (Docker / non-proxy mode)
-  ansible.builtin.template:
-    src: index.html.j2
-    dest: /var/www/html/index.html
+- name: Deploy AutoOps React frontend build (Docker / non-proxy mode)
+  ansible.builtin.copy:
+    src: "{{ role_path }}/../../../frontend/dist/"
+    dest: /var/www/html/
     owner: root
     group: root
     mode: "0644"
+    directory_mode: "0755"
   when: not (webserver_enable_proxy | bool)
   notify: Reload Nginx
 
