@@ -8,7 +8,7 @@ AutoOps is an infrastructure automation and web application deployment project b
 
 AutoOps automates the full path from cloud infrastructure provisioning to a running, repeatable web service:
 
-1. **Terraform** provisions an isolated AWS VPC, public subnet, Internet Gateway, route table, least-privilege security group, and an Ubuntu 24.04 EC2 instance in `ap-south-1`.
+1. **Terraform** provisions a dedicated AWS VPC, public subnet, Internet Gateway, route table, security group restricting SSH to a `/32` CIDR, and an Ubuntu 24.04 EC2 instance in `ap-south-1`.
 2. **Ansible** configures the server, sets up a dedicated non-root service user and Python virtual environment, manages the **Gunicorn** systemd service, and configures **Nginx** as a reverse proxy.
 3. **Flask** provides a lightweight responsive status dashboard (`GET /`), a JSON health check (`GET /health`), and a JSON runtime status endpoint (`GET /api/status`).
 4. **Docker Compose** runs a local Ubuntu 24.04 `managed-node` container so Ansible playbooks can be validated locally before touching AWS.
@@ -31,19 +31,21 @@ Provisioning servers and configuring application stacks manually leads to incons
 ## 3. Architecture Diagram
 
 ```mermaid
-flowchart LR
-    Operator[Operator / CLI] --> TF["Terraform (AWS Provider ~> 5.0)"]
-    Operator --> Ansible[Ansible Playbooks & Roles]
-    Operator --> Compose["Docker Compose (Local managed-node)"]
+flowchart TD
+    Dev[Developer] --> TF[Terraform]
+    TF --> AWS[AWS VPC and Networking]
+    AWS --> EC2[Ubuntu EC2]
 
-    TF --> AWS["AWS VPC (10.42.0.0/16) -> Subnet (10.42.1.0/24) -> IGW + SG (SSH /32) -> EC2 t3.micro"]
-    Ansible --> Compose
-    Ansible --> AWS
+    Dev --> Ansible[Ansible]
+    Ansible -->|SSH| EC2
 
-    subgraph Host["Ubuntu 24.04 Target (EC2 systemd / Local Docker)"]
-        Nginx["Nginx (:80 reverse proxy)"] --> Gunicorn["Gunicorn (127.0.0.1:8000, user: autoops, 2 workers)"]
-        Gunicorn --> Flask["Flask App (/, /health, /api/status)"]
-    end
+    Client[HTTP Client] --> Nginx[Nginx Reverse Proxy]
+    EC2 --> Nginx
+    Nginx --> Gunicorn[Gunicorn on 127.0.0.1:8000]
+    Gunicorn --> Flask[Flask Dashboard and Health API]
+
+    Docker[Docker Compose] --> Node[Local Ubuntu Managed Node]
+    Ansible -->|Local configuration| Node
 ```
 
 ---
@@ -52,7 +54,7 @@ flowchart LR
 
 | Component | Purpose in AutoOps |
 |---|---|
-| **Terraform** (`>= 1.5.0`, tested `1.17.2`, `hashicorp/aws ~> 5.0`) | Provisions isolated AWS VPC networking, security group, and `t3.micro` EC2 instance. |
+| **Terraform** (`>= 1.5.0`, tested `1.17.2`, `hashicorp/aws ~> 5.0`) | Provisions dedicated AWS VPC networking, security group, and `t3.micro` EC2 instance. |
 | **AWS** (`ap-south-1`) | Hosts the VPC, public subnet, Internet Gateway, route table, security group, and EC2 instance with encrypted `gp3` EBS storage. |
 | **Ansible** | Automates base OS packages, `/opt/autoops` layout, Python virtual environment, systemd service, and Nginx configuration across local Docker and EC2 targets. |
 | **Flask** (`3.1.0`) | Serves the responsive HTML dashboard (`/`), `/health` probe, and `/api/status` metadata API. |
@@ -121,7 +123,7 @@ AutoOps/
 
 ## 6. Terraform Infrastructure
 
-The root configuration in `terraform/main.tf` invokes `terraform/modules/ec2/` to provision an isolated single-instance environment without modifying the AWS account's default VPC:
+The root configuration in `terraform/main.tf` invokes `terraform/modules/ec2/` to provision a dedicated single-instance environment without modifying the AWS account's default VPC:
 
 - **Resources defined (`7`):**
   1. `aws_vpc.main`: Dedicated VPC (`10.42.0.0/16` default) with DNS support and DNS hostnames enabled.
@@ -254,8 +256,9 @@ ssh -i ~/.ssh/autoops-key.pem ubuntu@<EC2_PUBLIC_IP> \
 
 ## 11. Security Practices
 
-- **Restricted SSH ingress:** Security group inbound allows only `TCP/22` from a single validated `/32` IPv4 CIDR; ports `80` and `8000` are not exposed publicly.
-- **Least-privilege application runtime:** Gunicorn binds strictly to `127.0.0.1:8000` and runs as non-root system user `autoops` (`/usr/sbin/nologin`).
+- **Inbound SSH restricted to `/32`:** Security group inbound permits only `TCP/22` from a validated single-host `/32` IPv4 CIDR; ports `80` (HTTP) and `8000` (Gunicorn) have no public inbound rules.
+- **Explicit outbound rules:** Security group egress restricts DNS (`UDP/53` and `TCP/53`) to the VPC resolver (`cidrhost(var.vpc_cidr, 2)/32`) while permitting outbound HTTP (`TCP/80`) and HTTPS (`TCP/443`) to `0.0.0.0/0` for OS package repositories.
+- **Non-root local WSGI binding:** Gunicorn runs as non-root system user `autoops` (`/usr/sbin/nologin`) and binds strictly to `127.0.0.1:8000`.
 - **Instance & storage hardening:** IMDSv2 is required (`http_tokens = "required"`), and the `8` GiB `gp3` root EBS volume is encrypted at rest.
 - **Git hygiene:** `.gitignore` excludes `.env*`, `*.tfstate*`, `*.tfplan`, `*.tfvars` (while keeping `dev.tfvars.example`), `ansible/inventory/aws_ec2.ini`, `*.pem`, `*.key`, `.venv/`, and local AWS CLI installers. Example files contain only placeholder values.
 
